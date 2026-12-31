@@ -1,0 +1,9 @@
+[package]
+# The folder is crates/core, but a package named `core` would shadow Rust's
+# built-in `core` crate in every crate that depends on it.
+name = "weekend-core"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
