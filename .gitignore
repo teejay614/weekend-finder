@@ -1,0 +1,14 @@
+# Build output
+/target/
+node_modules/
+.next/
+
+# Secrets and household data never go in this repo
+.env
+.env.*
+!.env.example
+/private/
+
+# Personal Claude notes
+CLAUDE.local.md
+.claude/settings.local.json

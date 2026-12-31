@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  role-guard:
+    name: Agent role guard
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Run the guard from the base branch, so a PR can't loosen the rules it is checked by.
+      - name: Load the guard from the base branch
+        run: |
+          mkdir -p "$RUNNER_TEMP/guard"
+          git show "origin/${{ github.base_ref }}:scripts/role-paths.sh" > "$RUNNER_TEMP/guard/role-paths.sh"
+          git show "origin/${{ github.base_ref }}:scripts/check-agent-roles.sh" > "$RUNNER_TEMP/guard/check-agent-roles.sh"
+      - name: Check each commit against its Agent-Role
+        run: bash "$RUNNER_TEMP/guard/check-agent-roles.sh" "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
+
+  rust:
+    name: Rust fmt, clippy and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look for the Cargo workspace
+        id: ws
+        run: |
+          if [ -f Cargo.toml ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "No Cargo workspace yet (plan 1, Task 1 adds it)."; fi
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.ws.outputs.present == 'true'
+        with:
+          components: rustfmt, clippy
+      - name: cargo fmt
+        if: steps.ws.outputs.present == 'true'
+        run: cargo fmt --all --check
+      - name: cargo clippy
+        if: steps.ws.outputs.present == 'true'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: cargo test
+        if: steps.ws.outputs.present == 'true'
+        run: cargo test --workspace
