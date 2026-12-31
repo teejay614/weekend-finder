@@ -4,5 +4,4 @@ members = ["crates/core", "crates/scraper", "crates/api"]
 
 [workspace.package]
 edition = "2024"
-license = "UNLICENSED"
 publish = false
