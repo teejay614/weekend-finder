@@ -4,17 +4,17 @@ A personal, weather-aware feed of things for one household to do this weekend. C
 
 - Spec: `docs/spec.md` (read the sections your task touches)
 - Current plan: `docs/superpowers/plans/2026-12-30-data-pipeline-and-feed-api.md` (read the task you are on, not the whole plan)
+- PRDs: `docs/prd/` (read the one your task's Issue links to)
 
-## How work happens: three amigos
+## How work happens: product, developer, QA
 
-Every task goes through three build agents, each its own session, defined in `.claude/agents/`. Start one with `claude --agent product`, `claude --agent tester` or `claude --agent developer`.
+Every task goes through three build agents, each its own session, defined in `.claude/agents/`. Start one with `claude --agent product`, `claude --agent developer` or `claude --agent qa`.
 
-1. **Product** writes Given/When/Then acceptance criteria on the task's GitHub Issue and adds the `needs-approval` label.
-2. **The customer** approves by adding the `criteria-approved` label. Nothing is tested or built before that label is on the Issue.
-3. **Tester** writes the failing tests from the approved criteria, runs them to see them fail for the right reason, and pushes them first on the task branch.
-4. **Developer** writes code until those tests pass. It never changes tests.
-5. **Tester** reviews the pull request from the spec, the criteria, the tests and the diff only, and adds tests for anything missed.
-6. **The customer** reviews and merges. No agent merges, approves its own work, or pushes to `main`.
+1. **Product** writes the feature's PRD in `docs/prd/` (once per feature, as a pull request labeled `prd`), then writes Given/When/Then acceptance criteria on each task's GitHub Issue, traced to PRD requirement IDs, and adds the `needs-approval` label.
+2. **The customer** merges the PRD and approves the criteria by adding the `criteria-approved` label. Nothing is tested or built before that label is on the Issue.
+3. **Developer** builds the task test first: a failing test for each criterion, committed on its own (`test:`), then the code that passes it, then a refactor while it stays green. It opens the pull request.
+4. **QA** reviews the pull request, both the code and the tests, from the PRD, the criteria, the spec, the tests and the diff only. It reports whether the change meets the PRD and lists gaps in test coverage. Developer closes each gap with a new failing test first, and QA reviews again.
+5. **The customer** reviews and merges once QA's verdict is Ready for the customer and CI is green. No agent merges, approves its own work, or pushes to `main`.
 
 One Issue, one branch (`task/<issue-number>-<short-name>`), one pull request.
 
@@ -24,12 +24,12 @@ Every agent commit ends with a trailer line naming its role, for example `Agent-
 
 | Role | May change |
 |---|---|
-| product | `docs/` and other Markdown |
-| tester | test files (`tests/`, `*/tests/`, `*_test.rs`, `*.test.ts`, `*.spec.ts`, `e2e/`), recorded fixtures, dev-dependencies in manifests |
-| developer | source code, config, manifests, docs |
+| product | `docs/` (PRDs in `docs/prd/`, designs in `docs/design/`) and other Markdown |
+| developer | source code, tests (`tests/`, `*/tests/`, `*_test.rs`, `*.test.ts`, `*.spec.ts`, `e2e/`), recorded fixtures, config, manifests, docs |
+| qa | `docs/` and other Markdown (test reports in `docs/qa/`); reviews go on the pull request |
 | customer only | `CLAUDE.md`, `.claude/`, `.github/workflows/`, `scripts/role-paths.sh`, `scripts/check-agent-roles.sh`, `scripts/hooks/` |
 
-Rust tests live in each crate's `tests/` folder, never in `#[cfg(test)]` modules inside `src/`, so the guard can see them. Never add `#[ignore]`, skip a test, or weaken an assertion to get to green.
+Rust tests live in each crate's `tests/` folder, never in `#[cfg(test)]` modules inside `src/`, so the guard and QA can see them. Never add `#[ignore]`, skip a test, or weaken an assertion to get to green.
 
 If an agent needs a change outside its role, it says so on the Issue or pull request and stops.
 
