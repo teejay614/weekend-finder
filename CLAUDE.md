@@ -6,15 +6,16 @@ A personal, weather-aware feed of things for one household to do this weekend. C
 - Current plan: `docs/superpowers/plans/2026-12-30-data-pipeline-and-feed-api.md` (read the task you are on, not the whole plan)
 - PRDs: `docs/prd/` (read the one your task's Issue links to)
 
-## How work happens: product, developer, QA
+## How work happens: product, designer, developer, QA
 
-Every task goes through three build agents, each its own session, defined in `.claude/agents/`. Start one with `claude --agent product`, `claude --agent developer` or `claude --agent qa`.
+Every task goes through the build agents, each its own session, defined in `.claude/agents/`. Start one with `claude --agent product`, `claude --agent designer`, `claude --agent developer` or `claude --agent qa`. The Designer bot joins only tasks that add or change a screen.
 
-1. **Product** writes the feature's PRD in `docs/prd/` (once per feature, as a pull request labeled `prd`), then writes Given/When/Then acceptance criteria on each task's GitHub Issue, traced to PRD requirement IDs, and adds the `needs-approval` label.
-2. **The customer** merges the PRD and approves the criteria by adding the `criteria-approved` label. Nothing is tested or built before that label is on the Issue.
-3. **Developer** builds the task test first: a failing test for each criterion, committed on its own (`test:`), then the code that passes it, then a refactor while it stays green. It opens the pull request.
-4. **QA** reviews the pull request, both the code and the tests, from the PRD, the criteria, the spec, the tests and the diff only. It reports whether the change meets the PRD and lists gaps in test coverage. Developer closes each gap with a new failing test first, and QA reviews again.
-5. **The customer** reviews and merges once QA's verdict is Ready for the customer and CI is green. No agent merges, approves its own work, or pushes to `main`.
+1. **Designer** (screen tasks only) writes the task's design note in `docs/design/` first: the flow, a phone-first layout, every state, the exact words, accessibility notes and `UX-` checks, as a pull request labeled `design`. WCAG 2.2 AA is the floor.
+2. **Product** writes the feature's PRD in `docs/prd/` (once per feature, as a pull request labeled `prd`), then writes Given/When/Then acceptance criteria on each task's GitHub Issue, traced to PRD requirement IDs (for a screen task, with the design note's `UX-` checks added as written), and adds the `needs-approval` label.
+3. **The customer** merges the PRD and any design note and approves the criteria by adding the `criteria-approved` label. Nothing is tested or built before that label is on the Issue.
+4. **Developer** builds the task test first: a failing test for each criterion, committed on its own (`test:`), then the code that passes it, then a refactor while it stays green. It opens the pull request.
+5. **QA** reviews the pull request, both the code and the tests, from the PRD, the criteria, the spec, the tests and the diff only. It reports whether the change meets the PRD and lists gaps in test coverage. Developer closes each gap with a new failing test first, and QA reviews again. For a front-end change, **Designer** also reviews it against the design note and the accessibility rules.
+6. **The customer** reviews and merges once QA's verdict (and, for a front-end change, the Designer's) is Ready for the customer and CI is green. No agent merges, approves its own work, or pushes to `main`.
 
 One Issue, one branch (`task/<issue-number>-<short-name>`), one pull request.
 
@@ -24,9 +25,10 @@ Every agent commit ends with a trailer line naming its role, for example `Agent-
 
 | Role | May change |
 |---|---|
-| product | `docs/` (PRDs in `docs/prd/`, designs in `docs/design/`) and other Markdown |
-| developer | source code, tests (`tests/`, `*/tests/`, `*_test.rs`, `*.test.ts`, `*.spec.ts`, `e2e/`), recorded fixtures, config, manifests, docs |
-| qa | `docs/` and other Markdown (test reports in `docs/qa/`); reviews go on the pull request |
+| product | `docs/` outside `docs/design/` (PRDs in `docs/prd/`) and other Markdown |
+| designer | `docs/design/` only (design notes and `system.md`); reviews go on the pull request |
+| developer | source code, tests (`tests/`, `*/tests/`, `*_test.rs`, `*.test.ts`, `*.spec.ts`, `e2e/`), recorded fixtures, config, manifests, docs outside `docs/design/` |
+| qa | `docs/` outside `docs/design/` and other Markdown (test reports in `docs/qa/`); reviews go on the pull request |
 | customer only | `CLAUDE.md`, `.claude/`, `.github/workflows/`, `scripts/role-paths.sh`, `scripts/check-agent-roles.sh`, `scripts/hooks/` |
 
 Rust tests live in each crate's `tests/` folder, never in `#[cfg(test)]` modules inside `src/`, so the guard and QA can see them. Never add `#[ignore]`, skip a test, or weaken an assertion to get to green.

@@ -10,13 +10,14 @@ It builds a weather-aware feed of free and paid family events, outdoor picks for
 
 Setting up. The first plan, a Rust data pipeline and weekend feed API, is in [`docs/superpowers/plans/`](docs/superpowers/plans/2026-12-30-data-pipeline-and-feed-api.md). The full design is in [`docs/spec.md`](docs/spec.md).
 
-## How it's built: three AI agents and one customer
+## How it's built: four AI agents and one customer
 
-The code is written by three Claude Code agents working the way a small product team does. Each one has its own instructions file, so you can see exactly how it is set up:
+The app is built by four Claude Code agents working the way a small product team does. Each one has its own instructions file, so you can see exactly how it is set up:
 
 | Agent | File | Job |
 |---|---|---|
-| Product (and designer) | [`.claude/agents/product.md`](.claude/agents/product.md) | Writes a PRD for each feature in [`docs/prd/`](docs/prd/), Given/When/Then acceptance criteria on each task's Issue, and screen designs; keeps the app in scope |
+| Product | [`.claude/agents/product.md`](.claude/agents/product.md) | Writes a PRD for each feature in [`docs/prd/`](docs/prd/) and Given/When/Then acceptance criteria on each task's Issue; keeps the app in scope |
+| Designer | [`.claude/agents/designer.md`](.claude/agents/designer.md) | Designs the flows and screens in [`docs/design/`](docs/design/), phone first, holds every screen to WCAG 2.2 AA, and reviews front-end pull requests for design and accessibility |
 | Developer | [`.claude/agents/developer.md`](.claude/agents/developer.md) | Builds each task test first: failing test, code to pass it, refactor |
 | QA | [`.claude/agents/qa.md`](.claude/agents/qa.md) | Reviews each pull request's code and tests against the PRD and criteria, and reports gaps in test coverage |
 
@@ -27,7 +28,7 @@ Two guards keep the roles honest:
 - **CI role guard** ([`scripts/check-agent-roles.sh`](scripts/check-agent-roles.sh)): every agent commit carries an `Agent-Role:` trailer, and CI fails the pull request if, say, an agent changes the agent rules or CI, or a developer commit adds an ignored test. The guard runs from `main`, so a pull request can't loosen it.
 - **Edit hooks** ([`scripts/hooks/guard-paths.sh`](scripts/hooks/guard-paths.sh)): each agent's Claude Code session blocks edits to files outside its role before they happen.
 
-Shared rules for all three agents are in [`CLAUDE.md`](CLAUDE.md).
+Shared rules for all four agents are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Stack
 

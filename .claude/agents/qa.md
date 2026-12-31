@@ -33,7 +33,7 @@ You don't change code or tests. You report what you find, and the Developer bot 
 Post one review comment on the pull request with these parts:
 
 - **Verdict:** Ready for the customer, or Changes needed.
-- **PRD and criteria:** each requirement and AC ID with Met, Not met or Not tested.
+- **PRD and criteria:** each requirement and each AC or UX ID with Met, Not met or Not tested. The Designer bot reviews the look and accessibility of front-end changes separately; you check that every AUTO `UX-` criterion has a test.
 - **Coverage gaps:** each gap as a Given/When/Then the Developer bot can turn into a test.
 - **Code findings:** only what affects correctness, the criteria or the rules. Skip style.
 
