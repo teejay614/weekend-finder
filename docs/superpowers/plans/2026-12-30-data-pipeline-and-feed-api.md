@@ -93,6 +93,8 @@ tests/fixtures/                 recorded responses
 
 **Produces:** `api::app() -> axum::Router`, used by every later API test.
 
+Built note (Issue #2): the `crates/core` package is named `weekend-core`, because a package named `core` would shadow Rust's built-in `core` crate wherever it is a dependency. Commands below use `-p weekend-core`.
+
 The repo setup commit already added the agent files in `.claude/agents/`, `CLAUDE.md`, and the role guard in `ci.yml`. Task 1 adds the Rust workspace and the health route; its CI step adds nothing new beyond confirming the Rust job runs green.
 
 - [ ] **Step 1: Write the failing test** `health_returns_ok` in `crates/api/tests/health.rs`: `GET /health` on `app()` returns 200 and the JSON body `{"status":"ok"}`.
@@ -127,7 +129,7 @@ The repo setup commit already added the agent files in `.claude/agents/`, `CLAUD
 - `pub struct Event { id: Uuid, title: String, starts_at, ends_at: DateTime<Utc>, all_day: bool, venue_name: String, lat: f64, lng: f64, price_min_cents, price_max_cents: Option<i64>, price_status: PriceStatus, age_rule: AgeRule, tags: Vec<String>, indoor_outdoor: IndoorOutdoor, sources: Vec<EventSourceRef> }` with `EventSourceRef { source_name: String, source_url: String }`, read by Task 8
 
 - [ ] **Step 1: Write the failing tests**, one per rule: missing title gives `MissingField("title")`; a source with terms_status `NeedsPermission` gives `SourceNotAllowed`; ends 1 minute before start gives `EndsBeforeStart`; ended yesterday gives `AlreadyOver`; min 2500 and max 1000 cents gives `PriceRangeInverted`; Free with min 2500 gives `FreeWithPrice`; `Adults21` with tag “family” gives `AdultsWithFamilyTag`; an `http://` source_url gives `NotHttps("source_url")`; lat 41.5, lng -81.7 (Cleveland) gives `OutsideArea`; a clean Columbus row at lat 39.96, lng -83.00 returns `Ok`; a row with three faults returns all three.
-- [ ] **Step 2: Run** `cargo test -p core --test checks`. Expected: FAIL.
+- [ ] **Step 2: Run** `cargo test -p weekend-core --test checks`. Expected: FAIL.
 - [ ] **Step 3: Implement** `check`. The area box is lat 39.5 to 40.7, lng -83.7 to -82.3 (Franklin County and the next ring of counties; my call). A missing price never becomes Free. Link reachability waits for plan 4.
 - [ ] **Step 4: Run** the tests. Expected: PASS.
 - [ ] **Step 5: Commit** `add staging checks`.
@@ -139,7 +141,7 @@ The repo setup commit already added the agent files in `.claude/agents/`, `CLAUD
 **Produces:** `pub fn same_event(a: &StagingEvent, b: &StagingEvent) -> bool`.
 
 - [ ] **Step 1: Write the failing tests:** “Family Bison Hike” and “family bison hike!” at the same venue, starts 15 minutes apart, are the same; the same pair 45 minutes apart is not; the same title at two venues is not; “Jazz Night” and “Trivia Night” at one venue and time are not.
-- [ ] **Step 2: Run** `cargo test -p core --test dedupe`. Expected: FAIL.
+- [ ] **Step 2: Run** `cargo test -p weekend-core --test dedupe`. Expected: FAIL.
 - [ ] **Step 3: Implement:** lowercase, strip punctuation, Jaro-Winkler from strsim at 0.92 or above; same venue name after the same normalizing; starts within 30 minutes.
 - [ ] **Step 4: Run** the tests. Expected: PASS.
 - [ ] **Step 5: Commit** `add duplicate matching`.
@@ -165,7 +167,7 @@ The repo setup commit already added the agent files in `.claude/agents/`, `CLAUD
 **Produces:** `pub struct ForecastPeriod { starts_at, ends_at: DateTime<Utc>, is_daytime: bool, rain_chance: u8, temp_f: i16, summary: String }`; `pub fn good_weather(p: &ForecastPeriod) -> bool`; `pub async fn refresh_forecast(pool: &PgPool, http: &reqwest::Client, base: &Url, lat: f64, lng: f64) -> Result<RefreshOutcome, NwsError>` with `RefreshOutcome { Updated(usize), KeptStale }`.
 
 - [ ] **Step 1: Write the failing tests:** `good_weather` is true at 20% rain and 60 °F, false at 30% and 60 °F, false at 10% and 44 °F, true at 10% and 90 °F, false at 10% and 91 °F. With wiremock serving the fixtures, `refresh_forecast` follows `/points` to the forecast URL, stores 14 periods and sends the `User-Agent` header. When the forecast URL returns 503, the earlier rows stay, are marked stale, and the result is `KeptStale`.
-- [ ] **Step 2: Run** `cargo test -p core weather` and `cargo test -p scraper --test nws`. Expected: FAIL.
+- [ ] **Step 2: Run** `cargo test -p weekend-core weather` and `cargo test -p scraper --test nws`. Expected: FAIL.
 - [ ] **Step 3: Implement** both. The User-Agent comes from `NWS_USER_AGENT`; the thresholds are rain under 30% and 45 to 90 °F.
 - [ ] **Step 4: Run** the tests. Expected: PASS.
 - [ ] **Step 5: Commit** `add weather forecast`.
@@ -189,7 +191,7 @@ The repo setup commit already added the agent files in `.claude/agents/`, `CLAUD
 **Consumes:** `good_weather`, `ForecastPeriod`, `app()`. **Produces:** `pub enum View { Today, ThisWeekend, NextWeekend }`; `pub fn view_window(view: View, now: DateTime<Utc>) -> (DateTime<Utc>, DateTime<Utc>)`; `pub fn build_feed(events: &[Event], forecast: &[ForecastPeriod], view: View, now: DateTime<Utc>) -> Feed` with `Feed { view, generated_at, sections: Sections { get_outside: Vec<Card>, events: Vec<Card> } }` and `Card { event_id, title, starts_at, ends_at, venue_name, price_label, source_name, source_url, reason, note: Option<String> }`; route `GET /feed?view=today|weekend|next_weekend`.
 
 - [ ] **Step 1: Write the failing tests.** Windows: at Thu Dec 31, 2026 3 PM Eastern, This weekend is 05:00Z Jan 2 to 05:00Z Jan 4 and Next weekend is 05:00Z Jan 9 to 05:00Z Jan 11; at Fri Mar 12, 2027 noon Eastern, This weekend is 05:00Z Mar 13 to 04:00Z Mar 15 (the clock change). Feed: an event that ended an hour ago is left out; an outdoor hike on a Saturday with 80% rain sits last in get_outside with note “Rain likely”; with a stale forecast the hike stays with note “Forecast unavailable”; every card has source_name and source_url; an empty database gives 200 with both sections empty; `view=someday` gives 400.
-- [ ] **Step 2: Run** `cargo test -p core --test window` and `cargo test -p api --test feed`. Expected: FAIL.
+- [ ] **Step 2: Run** `cargo test -p weekend-core --test window` and `cargo test -p api --test feed`. Expected: FAIL.
 - [ ] **Step 3: Implement.** On a Saturday or Sunday, This weekend runs from now to Monday 00:00 Eastern. Other sections from the spec arrive in plans 2 to 4. price_label is “Free”, “$10”, “$10 to $25” or “Unknown”. A card with several sources shows the first by source name, and plan 2 shows the rest.
 - [ ] **Step 4: Run** the tests. Expected: PASS.
 - [ ] **Step 5: Commit** `add weekend feed endpoint`.
