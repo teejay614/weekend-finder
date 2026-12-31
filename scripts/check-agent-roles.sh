@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CI role guard. Checks every commit in <base>..<head>.
 # A commit made by a build agent carries a trailer line:
-#   Agent-Role: product | developer | qa
+#   Agent-Role: product | designer | developer | qa
 # Commits with no trailer are the customer's own and are not limited.
 # Usage: scripts/check-agent-roles.sh <base-ref> <head-ref>
 set -euo pipefail
@@ -14,7 +14,7 @@ fail=0
 for sha in $(git rev-list --no-merges "$base..$head"); do
   role="$(git log -1 --format='%(trailers:key=Agent-Role,valueonly)' "$sha" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
   [ -z "$role" ] && continue
-  case "$role" in product|developer|qa) ;; *)
+  case "$role" in product|designer|developer|qa) ;; *)
     echo "::error::$sha has unknown Agent-Role '$role'"; fail=1; continue ;;
   esac
   while IFS= read -r path; do

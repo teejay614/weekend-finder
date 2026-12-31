@@ -24,21 +24,23 @@ This plan was first written as a doc before the repo existed; this file is the r
 
 ## How the agents build each task
 
-Every task runs through three build agents and two approvals from you. You are the customer: the app is for your own outings, so the Product bot writes requirements from your needs and feedback, and your two approvals are customer acceptance. The scraper and the QA validator are separate: they run the live app, not build it.
+Every task runs through the build agents and two approvals from you. You are the customer: the app is for your own outings, so the Product bot writes requirements from your needs and feedback, and your two approvals are customer acceptance. The scraper and the QA validator are separate: they run the live app, not build it.
 
 Changed by the customer on 2026-12-30: the Developer bot now writes the tests as well as the code (test first), a QA bot reviews both, and the Product bot writes a PRD for each feature.
 
-1. **Product bot (also the designer):** writes the feature's PRD in `docs/prd/`, then turns each task into acceptance criteria in Given/When/Then form, traced to PRD requirement IDs. For screen tasks in plan 2 it also draws the screen. It posts the criteria on the task's GitHub Issue.
+Changed by the customer on 2026-12-31: a Designer bot now owns flows, screen designs and accessibility (WCAG 2.2 AA), so the Product bot no longer designs. Plan 1 has no screens, so the Designer bot's first work is in plan 2.
+
+1. **Product bot:** writes the feature's PRD in `docs/prd/`, then turns each task into acceptance criteria in Given/When/Then form, traced to PRD requirement IDs. For screen tasks in plan 2, the **Designer bot** first writes a design note in `docs/design/`, and its `UX-` checks join the criteria. It posts the criteria on the task's GitHub Issue.
 2. **You approve the PRD and the criteria** before any test is written.
 3. **Developer bot:** builds the task test first. It writes the failing tests from the approved criteria (each task's Steps 1 and 2) and commits them first, then writes the code until they pass (Steps 3 and 4).
 4. **QA bot reviews** the pull request, the code and the tests, using only the PRD, the criteria, the spec, the tests and the diff, never the developer bot's reasoning. It reports whether the change meets the PRD and lists gaps in test coverage, which the developer closes with new tests.
 5. **You approve the merge** in GitHub. No bot merges.
 
-**Standards and ownership:** all three bots follow good software design and AI agent design practice: small focused changes, tests first, clear interfaces, no secrets in code, and each agent limited to the tools its role needs. Together they own the tech stack choices within the approved spec, and any change to the stack is proposed to you on an Issue first.
+**Standards and ownership:** all the bots follow good software design and AI agent design practice: small focused changes, tests first, clear interfaces, no secrets in code, and each agent limited to the tools its role needs. Together they own the tech stack choices within the approved spec, and any change to the stack is proposed to you on an Issue first.
 
 **Scope guard:** the Product bot keeps the app to its purpose, finding things to do around Columbus. When a request falls outside it, like asking the app to help find a car to buy, the Product bot says so, explains why it doesn’t fit, and writes no criteria for it unless you change the spec.
 
-Each bot is its own agent session with its own instructions file in `.claude/agents/` (product.md, developer.md, qa.md), so the repo shows exactly how each one is set up. (The approved doc said `agents/`; `.claude/agents/` is the folder Claude Code loads agents from.)
+Each bot is its own agent session with its own instructions file in `.claude/agents/` (product.md, designer.md, developer.md, qa.md), so the repo shows exactly how each one is set up. (The approved doc said `agents/`; `.claude/agents/` is the folder Claude Code loads agents from.)
 
 ## Global constraints
 
