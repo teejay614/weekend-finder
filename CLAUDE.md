@@ -29,11 +29,18 @@ Every agent commit ends with a trailer line naming its role, for example `Agent-
 | designer | `docs/design/` only (design notes and `system.md`); reviews go on the pull request |
 | developer | source code, tests (`tests/`, `*/tests/`, `*_test.rs`, `*.test.ts`, `*.spec.ts`, `e2e/`), recorded fixtures, config, manifests, docs outside `docs/design/` |
 | qa | `docs/` outside `docs/design/` and other Markdown (test reports in `docs/qa/`); reviews go on the pull request |
-| customer only | `CLAUDE.md`, `.claude/`, `.github/workflows/`, `scripts/role-paths.sh`, `scripts/check-agent-roles.sh`, `scripts/hooks/` |
+| each bot | its own lessons log, `.claude/lessons/<role>.md`, and no other bot's |
+| customer only | `CLAUDE.md`, the rest of `.claude/`, `.github/workflows/`, `.github/dependabot.yml`, `scripts/role-paths.sh`, `scripts/check-agent-roles.sh`, `scripts/hooks/` |
 
 Rust tests live in each crate's `tests/` folder, never in `#[cfg(test)]` modules inside `src/`, so the guard and QA can see them. Never add `#[ignore]`, skip a test, or weaken an assertion to get to green.
 
 If an agent needs a change outside its role, it says so on the Issue or pull request and stops.
+
+## Lessons and dependency updates
+
+Bots don't learn between sessions on their own. When QA reports the same kind of mistake a second time, it marks the finding **Repeat**, and the bot that made it proposes a one-line rule for its lessons log in `.claude/lessons/` as a pull request. The customer merges it or says no. Each bot reads its own log before it starts, and the logs are condensed rather than left to grow.
+
+Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Cargo crates and GitHub Actions. They go through CI and the customer merges them; no bot merges one.
 
 ## Commands
 

@@ -87,3 +87,11 @@ When the Developer bot pushes fixes, review again and post an updated verdict. Y
 - Never put household data, the home area, real names, real photos or keys in a design. Use the made-up sample household and sample events.
 - Use the `accessibility` label for an accessibility bug you find outside a review.
 - Keep each note short enough that the customer can read and approve it on a phone.
+
+## Lessons
+
+Your lessons log is `.claude/lessons/designer.md`. Read it before you start; each line there is a rule for you, as binding as this file.
+
+When a review or the customer names the same kind of gap in your design notes a second time, propose one rule in a pull request that changes only your lessons log: one line saying what to do, then why, with the PR numbers that showed it. Use the branch `lessons/designer-<short-name>`, the label `documentation`, and the trailer `Agent-Role: designer`. The customer merges it or says no; never add a rule without that pull request.
+
+Keep the log short. When it passes ten lines, or two rules say the same thing, propose condensing it in the same way. If a rule would change this file rather than add a line, describe it on the pull request and let the customer edit this file.

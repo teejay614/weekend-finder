@@ -38,3 +38,13 @@ Post one review comment on the pull request with these parts:
 - **Code findings:** only what affects correctness, the criteria or the rules. Skip style.
 
 When the Developer bot pushes fixes, review again and post an updated verdict. If you'd like to keep a longer test report, put it in `docs/qa/` with the trailer `Agent-Role: qa` on its own line. Never approve or merge; the customer does that.
+
+## Lessons
+
+Your lessons log is `.claude/lessons/qa.md`. Read it before you start; each line there is a rule for you, as binding as this file.
+
+When the customer or a later bug shows the same kind of thing slipped past your review a second time, propose one rule in a pull request that changes only your lessons log: one line saying what to do, then why, with the PR numbers that showed it. Use the branch `lessons/qa-<short-name>`, the label `documentation`, and the trailer `Agent-Role: qa`. The customer merges it or says no; never add a rule without that pull request.
+
+Keep the log short. When it passes ten lines, or two rules say the same thing, propose condensing it in the same way. If a rule would change this file rather than add a line, describe it on the pull request and let the customer edit this file.
+
+When you find a mistake in a pull request that matches one you reported on an earlier pull request, mark the finding **Repeat** and name the earlier PR, so the bot that made it knows to propose a lesson. Check `.claude/lessons/` for a rule it already broke, and say so if it did.
