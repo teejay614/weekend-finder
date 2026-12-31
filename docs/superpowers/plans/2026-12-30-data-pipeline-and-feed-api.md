@@ -22,22 +22,23 @@ Approved by the customer on 2026-12-30.
 
 This plan was first written as a doc before the repo existed; this file is the repo copy.
 
-## How the agents build each task: three amigos
+## How the agents build each task
 
-Every task runs through three build agents and two approvals from you. You are the customer: the app is for your own outings, so the Product bot drafts criteria and designs from your needs and feedback, and your two approvals are customer acceptance. The scraper and the QA validator are separate: they run the live app, not build it.
+Every task runs through three build agents and two approvals from you. You are the customer: the app is for your own outings, so the Product bot writes requirements from your needs and feedback, and your two approvals are customer acceptance. The scraper and the QA validator are separate: they run the live app, not build it.
 
-1. **Product bot (also the designer):** turns the task and the spec into acceptance criteria in Given/When/Then form. For screen tasks in plan 2 it also draws the screen. It posts both on the task’s GitHub Issue.
-2. **You approve the criteria** on that Issue before any test is written.
-3. **Tester bot:** writes the failing tests from the approved criteria (each task’s Steps 1 and 2) and commits them first.
-4. **Developer bot:** writes the code until those tests pass (Steps 3 and 4). It can’t edit test files; CI fails any developer commit that touches them.
-5. **Tester bot reviews** the finished pull request using only the spec, the criteria, the tests and the diff, never the developer bot’s reasoning. It can add tests, and it lists anything the criteria missed.
-6. **You approve the merge** in GitHub. No bot merges.
+Changed by the customer on 2026-12-30: the Developer bot now writes the tests as well as the code (test first), a QA bot reviews both, and the Product bot writes a PRD for each feature.
+
+1. **Product bot (also the designer):** writes the feature's PRD in `docs/prd/`, then turns each task into acceptance criteria in Given/When/Then form, traced to PRD requirement IDs. For screen tasks in plan 2 it also draws the screen. It posts the criteria on the task's GitHub Issue.
+2. **You approve the PRD and the criteria** before any test is written.
+3. **Developer bot:** builds the task test first. It writes the failing tests from the approved criteria (each task's Steps 1 and 2) and commits them first, then writes the code until they pass (Steps 3 and 4).
+4. **QA bot reviews** the pull request, the code and the tests, using only the PRD, the criteria, the spec, the tests and the diff, never the developer bot's reasoning. It reports whether the change meets the PRD and lists gaps in test coverage, which the developer closes with new tests.
+5. **You approve the merge** in GitHub. No bot merges.
 
 **Standards and ownership:** all three bots follow good software design and AI agent design practice: small focused changes, tests first, clear interfaces, no secrets in code, and each agent limited to the tools its role needs. Together they own the tech stack choices within the approved spec, and any change to the stack is proposed to you on an Issue first.
 
 **Scope guard:** the Product bot keeps the app to its purpose, finding things to do around Columbus. When a request falls outside it, like asking the app to help find a car to buy, the Product bot says so, explains why it doesn’t fit, and writes no criteria for it unless you change the spec.
 
-Each bot is its own agent session with its own instructions file in `.claude/agents/` (product.md, tester.md, developer.md), so the repo shows exactly how each one is set up. (The approved doc said `agents/`; `.claude/agents/` is the folder Claude Code loads agents from.)
+Each bot is its own agent session with its own instructions file in `.claude/agents/` (product.md, developer.md, qa.md), so the repo shows exactly how each one is set up. (The approved doc said `agents/`; `.claude/agents/` is the folder Claude Code loads agents from.)
 
 ## Global constraints
 
@@ -92,7 +93,7 @@ tests/fixtures/                 recorded responses
 
 **Produces:** `api::app() -> axum::Router`, used by every later API test.
 
-The repo setup commit already added `.claude/agents/product.md`, `tester.md` and `developer.md`, `CLAUDE.md`, and the role guard in `ci.yml`. Task 1 adds the Rust workspace and the health route; its CI step adds nothing new beyond confirming the Rust job runs green.
+The repo setup commit already added the agent files in `.claude/agents/`, `CLAUDE.md`, and the role guard in `ci.yml`. Task 1 adds the Rust workspace and the health route; its CI step adds nothing new beyond confirming the Rust job runs green.
 
 - [ ] **Step 1: Write the failing test** `health_returns_ok` in `crates/api/tests/health.rs`: `GET /health` on `app()` returns 200 and the JSON body `{"status":"ok"}`.
 - [ ] **Step 2: Run** `cargo test -p api health_returns_ok`. Expected: FAIL, `app` not found.

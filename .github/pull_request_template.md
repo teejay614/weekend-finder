@@ -1,16 +1,19 @@
 Closes #
 
+**PRD:** docs/prd/
+
 **Before:**
 
 **After:**
 
 ## Criteria covered
 
-<!-- List each AC ID and the test that covers it. Note any MANUAL checks. -->
+<!-- Each AC ID, the PRD requirement it covers, its test, and how that test failed before the code. Note any MANUAL checks. -->
 
-## Tester review
+## QA review
 
-- [ ] Every AUTO criterion has a test
-- [ ] No test changed in a developer commit
-- [ ] No test-only values in code, no swallowed errors
+- [ ] Meets every PRD requirement the Issue covers
+- [ ] Every AUTO criterion has a test that fails without the code
+- [ ] Coverage gaps listed, and each one closed with a test
+- [ ] No test-only values in code, no swallowed errors, no skipped tests
 - [ ] Times, prices, sources and privacy rules in CLAUDE.md hold

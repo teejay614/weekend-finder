@@ -2,11 +2,10 @@
 # Shared path rules for the three build agents.
 # Source this file, then call: path_kind <path>
 # Kinds: test, guarded, manifest, docs, code
-#   test    - test code and recorded fixtures (Tester bot only)
+#   test    - test code and recorded fixtures (Developer bot)
 #   guarded - agent instructions, CI and these scripts (the customer only)
-#   manifest - Cargo.toml, Cargo.lock, package.json and lock files (Tester
-#             for dev-dependencies, Developer for dependencies)
-#   docs    - documentation and designs (Product bot, or anyone)
+#   manifest - Cargo.toml, Cargo.lock, package.json and lock files (Developer)
+#   docs    - PRDs, designs, review notes and other docs (any role)
 #   code    - everything else (Developer bot)
 
 path_kind() {
@@ -29,8 +28,8 @@ path_kind() {
 role_may_change() {
   case "$1:$2" in
     product:docs) return 0 ;;
-    tester:test|tester:manifest) return 0 ;;
-    developer:code|developer:docs|developer:manifest) return 0 ;;
+    qa:docs) return 0 ;;
+    developer:code|developer:test|developer:docs|developer:manifest) return 0 ;;
     *) return 1 ;;
   esac
 }
