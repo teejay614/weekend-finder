@@ -30,12 +30,12 @@ create table venue (
     first_seen_at  timestamptz not null default now()
 );
 
--- Raw rows from a scraper run. Most fields may be missing here: the staging checks
+-- Raw rows from a scraper run. Apart from the source and its event id, fields may be missing here: the staging checks
 -- (Task 3) decide whether a row is promoted, and a failed row keeps its reasons.
 create table staging_event (
     id              bigint generated always as identity primary key,
     source_id       text not null references source (id),
-    source_event_id text,
+    source_event_id text not null,
     source_url      text,
     title           text,
     starts_at       timestamptz,
@@ -61,12 +61,13 @@ create table staging_event (
 create index staging_event_pending on staging_event (source_id) where status = 'pending';
 
 -- Live events. Each one links to every source that listed it through event_source.
+-- ends_at is always set: a date-only event runs to 23:59 Eastern.
 create table event (
     id             uuid primary key default gen_random_uuid(),
     venue_id       uuid references venue (id),
     title          text not null,
     starts_at      timestamptz not null,
-    ends_at        timestamptz,
+    ends_at        timestamptz not null,
     all_day        boolean not null default false,
     price_min      bigint,
     price_max      bigint,
