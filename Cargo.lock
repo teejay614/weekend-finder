@@ -3116,6 +3116,11 @@ dependencies = [
 [[package]]
 name = "weekend-core"
 version = "0.1.0"
+dependencies = [
+ "chrono",
+ "url",
+ "uuid",
+]
 
 [[package]]
 name = "whoami"
