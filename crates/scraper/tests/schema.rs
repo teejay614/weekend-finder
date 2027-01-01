@@ -577,3 +577,35 @@ async fn a_live_event_needs_an_end_time() {
 
     assert_eq!(sql_state(&err), NOT_NULL_VIOLATION);
 }
+
+// AC-10 (QA round 2, optional gap): every value the spec lists is accepted.
+#[tokio::test]
+async fn every_listed_value_is_accepted() {
+    let (_db, pool) = migrated_db().await;
+    add_source(&pool, "rec-parks").await;
+    let good_rows = [
+        "insert into staging_event (source_id, source_event_id, price_status, age_rule, indoor_outdoor)
+         values ('rec-parks', '1', 'free', 'all_ages', 'indoor'),
+                ('rec-parks', '2', 'paid', 'family', 'outdoor'),
+                ('rec-parks', '3', 'unknown', 'adults_21', 'both'),
+                ('rec-parks', '4', 'unknown', 'all_ages', 'unknown')",
+        "insert into event (title, starts_at, ends_at, price_status, age_rule, indoor_outdoor, venue_kind, audiences)
+         values ('a', now(), now() + interval '1 hour', 'free', 'all_ages', 'indoor', 'public',
+                 array['family', 'date_night', 'adults_social']),
+                ('b', now(), now() + interval '1 hour', 'paid', 'family', 'outdoor', 'private_address', '{}'),
+                ('c', now(), now() + interval '1 hour', 'unknown', 'adults_21', 'both', null, '{}'),
+                ('d', now(), now() + interval '1 hour', 'unknown', 'all_ages', 'unknown', null, '{}')",
+        "insert into venue (name, kind, status, indoor_outdoor)
+         values ('a', 'park', 'open', 'indoor'),
+                ('b', 'restaurant', 'coming_soon', 'outdoor'),
+                ('c', 'venue', 'closed', 'both'),
+                ('d', 'venue', 'open', 'unknown')",
+    ];
+
+    for sql in good_rows {
+        sqlx::query(sql)
+            .execute(&pool)
+            .await
+            .unwrap_or_else(|e| panic!("listed values are accepted: {e}\n{sql}"));
+    }
+}
