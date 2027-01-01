@@ -69,10 +69,11 @@ async fn add_source(pool: &PgPool, id: &str) {
     .unwrap();
 }
 
-/// A live event with no price, starting Sat Jan 9, 2027 at 10 AM Eastern. Returns its id.
+/// A live event with no price, Sat Jan 9, 2027 from 10 AM to noon Eastern. Returns its id.
 async fn add_event(pool: &PgPool, title: &str) -> sqlx::types::Uuid {
     sqlx::query_scalar(
-        "insert into event (title, starts_at) values ($1, '2027-01-09T10:00:00-05:00') returning id",
+        "insert into event (title, starts_at, ends_at)
+         values ($1, '2027-01-09T10:00:00-05:00', '2027-01-09T12:00:00-05:00') returning id",
     )
     .bind(title)
     .fetch_one(pool)
@@ -291,8 +292,9 @@ async fn a_price_in_cents_reads_back_as_the_same_whole_number() {
     let (_db, pool) = migrated_db().await;
 
     let id: sqlx::types::Uuid = sqlx::query_scalar(
-        "insert into event (title, starts_at, price_min, price_status)
-         values ('Zoo Lights', '2027-01-09T18:00:00-05:00', 1050, 'paid') returning id",
+        "insert into event (title, starts_at, ends_at, price_min, price_status)
+         values ('Zoo Lights', '2027-01-09T18:00:00-05:00', '2027-01-09T21:00:00-05:00', 1050, 'paid')
+         returning id",
     )
     .fetch_one(&pool)
     .await
@@ -352,8 +354,8 @@ async fn status_fields_refuse_values_outside_their_list() {
     assert_eq!(sql_state(&bad_terms), CHECK_VIOLATION);
 
     let bad_price = sqlx::query(
-        "insert into event (title, starts_at, price_status)
-         values ('Zoo Lights', '2027-01-09T18:00:00-05:00', 'cheap')",
+        "insert into event (title, starts_at, ends_at, price_status)
+         values ('Zoo Lights', '2027-01-09T18:00:00-05:00', '2027-01-09T21:00:00-05:00', 'cheap')",
     )
     .execute(&pool)
     .await
@@ -387,4 +389,191 @@ async fn status_fields_refuse_values_outside_their_list() {
         .await
         .unwrap_or_else(|e| panic!("staging status {ok} is allowed: {e}"));
     }
+}
+
+// AC-1 (QA gap 1): the migration itself turns PostGIS on, not the container image.
+#[tokio::test]
+async fn migrations_turn_postgis_on_in_a_database_without_it() {
+    let (_db, pool) = empty_db().await;
+    for drop in [
+        "drop extension if exists postgis_tiger_geocoder cascade",
+        "drop extension if exists postgis_topology cascade",
+        "drop extension if exists postgis cascade",
+    ] {
+        sqlx::query(drop).execute(&pool).await.unwrap();
+    }
+
+    scraper::db::migrate(&pool).await.expect("migrations run");
+
+    let postgis: Option<String> =
+        sqlx::query_scalar("select extversion from pg_extension where extname = 'postgis'")
+            .fetch_optional(&pool)
+            .await
+            .unwrap();
+    assert!(postgis.is_some(), "the migration turns postgis on");
+}
+
+// AC-8 (QA gap 2): staging prices are whole cents too.
+#[tokio::test]
+async fn staging_prices_are_whole_cents() {
+    let (_db, pool) = migrated_db().await;
+    add_source(&pool, "rec-parks").await;
+
+    let price_min: i64 = sqlx::query_scalar(
+        "insert into staging_event (source_id, source_event_id, price_min, price_max)
+         values ('rec-parks', '4417', 1050, 2500) returning price_min",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    assert_eq!(price_min, 1050);
+    for column in ["price_min", "price_max"] {
+        let column_type: String = sqlx::query_scalar(
+            "select data_type::text from information_schema.columns
+             where table_name = 'staging_event' and column_name = $1",
+        )
+        .bind(column)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(column_type, "bigint", "staging {column} holds whole cents");
+    }
+}
+
+// NFR-1 (QA gap 3): no time column loses its time zone.
+#[tokio::test]
+async fn every_time_column_keeps_its_time_zone() {
+    let (_db, pool) = migrated_db().await;
+
+    let without_zone: Vec<String> = sqlx::query_scalar(
+        "select (table_name || '.' || column_name)::text from information_schema.columns
+         where table_schema = 'public' and data_type = 'timestamp without time zone'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+
+    assert!(
+        without_zone.is_empty(),
+        "stored without a time zone: {without_zone:?}"
+    );
+}
+
+// AC-10 (QA gap 4): every listed field refuses values outside its list.
+#[tokio::test]
+async fn every_listed_field_refuses_values_outside_its_list() {
+    let (_db, pool) = migrated_db().await;
+    add_source(&pool, "rec-parks").await;
+    let bad_rows = [
+        (
+            "staging price_status",
+            "insert into staging_event (source_id, source_event_id, price_status)
+             values ('rec-parks', '1', 'cheap')",
+        ),
+        (
+            "staging age_rule",
+            "insert into staging_event (source_id, source_event_id, age_rule)
+             values ('rec-parks', '2', 'teens')",
+        ),
+        (
+            "staging indoor_outdoor",
+            "insert into staging_event (source_id, source_event_id, indoor_outdoor)
+             values ('rec-parks', '3', 'sideways')",
+        ),
+        (
+            "event age_rule",
+            "insert into event (title, starts_at, ends_at, age_rule)
+             values ('x', now(), now() + interval '1 hour', 'teens')",
+        ),
+        (
+            "event indoor_outdoor",
+            "insert into event (title, starts_at, ends_at, indoor_outdoor)
+             values ('x', now(), now() + interval '1 hour', 'sideways')",
+        ),
+        (
+            "event venue_kind",
+            "insert into event (title, starts_at, ends_at, venue_kind)
+             values ('x', now(), now() + interval '1 hour', 'castle')",
+        ),
+        (
+            "event audiences",
+            "insert into event (title, starts_at, ends_at, audiences)
+             values ('x', now(), now() + interval '1 hour', array['family', 'teens'])",
+        ),
+        (
+            "venue kind",
+            "insert into venue (name, kind) values ('x', 'castle')",
+        ),
+        (
+            "venue status",
+            "insert into venue (name, status) values ('x', 'haunted')",
+        ),
+    ];
+
+    for (field, sql) in bad_rows {
+        let err = sqlx::query(sql)
+            .execute(&pool)
+            .await
+            .expect_err(&format!("{field} refuses an unlisted value"));
+        assert_eq!(sql_state(&err), CHECK_VIOLATION, "{field}");
+    }
+}
+
+// AC-9 (QA gap 5): a staging row keeps its rejection reasons as a list.
+#[tokio::test]
+async fn a_staging_row_keeps_its_rejection_reasons_as_a_list() {
+    let (_db, pool) = migrated_db().await;
+    add_source(&pool, "rec-parks").await;
+    let reasons = serde_json::json!([{"missing_field": "title"}, "already_over"]);
+
+    let stored: serde_json::Value = sqlx::query_scalar(
+        "insert into staging_event (source_id, source_event_id, status, rejections)
+         values ('rec-parks', '4417', 'rejected', $1) returning rejections",
+    )
+    .bind(&reasons)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(stored, reasons);
+
+    let err = sqlx::query(
+        r#"insert into staging_event (source_id, source_event_id, rejections)
+           values ('rec-parks', '4418', '{"reason": "already_over"}')"#,
+    )
+    .execute(&pool)
+    .await
+    .expect_err("rejections must be a list, not an object");
+    assert_eq!(sql_state(&err), CHECK_VIOLATION);
+}
+
+// FR-2 (QA finding 1): a staging row needs its source's event id, since every live link has one.
+#[tokio::test]
+async fn a_staging_row_needs_its_source_event_id() {
+    let (_db, pool) = migrated_db().await;
+    add_source(&pool, "rec-parks").await;
+
+    let err = sqlx::query(
+        "insert into staging_event (source_id, title) values ('rec-parks', 'Family Bison Hike')",
+    )
+    .execute(&pool)
+    .await
+    .expect_err("a staging row with no source_event_id is refused");
+
+    assert_eq!(sql_state(&err), NOT_NULL_VIOLATION);
+}
+
+// FR-2 (QA finding 2): a live event always has an end time; date-only events end at 23:59 Eastern.
+#[tokio::test]
+async fn a_live_event_needs_an_end_time() {
+    let (_db, pool) = migrated_db().await;
+
+    let err = sqlx::query(
+        "insert into event (title, starts_at) values ('Family Bison Hike', '2027-01-09T10:00:00-05:00')",
+    )
+    .execute(&pool)
+    .await
+    .expect_err("an event with no ends_at is refused");
+
+    assert_eq!(sql_state(&err), NOT_NULL_VIOLATION);
 }
