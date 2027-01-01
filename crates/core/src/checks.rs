@@ -113,7 +113,9 @@ fn links(row: &StagingEvent, failures: &mut Vec<Rejection>) {
     if !blank(&row.source_url) && !is_https(row.source_url.as_deref().unwrap_or_default()) {
         failures.push(Rejection::NotHttps("source_url"));
     }
+    // A blank ticket link is no ticket link.
     if let Some(ticket) = row.ticket_url.as_deref()
+        && !ticket.trim().is_empty()
         && !is_https(ticket)
     {
         failures.push(Rejection::NotHttps("ticket_url"));
