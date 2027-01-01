@@ -387,3 +387,66 @@ fn every_failure_is_reported_in_rule_order() {
         ])
     );
 }
+
+// AC-16 (QA round 1, gap 1)
+#[test]
+fn venue_with_longitude_outside_the_area_is_rejected() {
+    let mut row = clean_row();
+    row.lat = Some(39.76);
+    row.lng = Some(-84.19); // Dayton
+    assert_eq!(run(&row), Err(vec![Rejection::OutsideArea]));
+}
+
+// AC-16 (QA round 1, gap 1)
+#[test]
+fn venue_with_latitude_outside_the_area_is_rejected() {
+    let mut row = clean_row();
+    row.lat = Some(41.0);
+    row.lng = Some(-83.00);
+    assert_eq!(run(&row), Err(vec![Rejection::OutsideArea]));
+}
+
+// AC-17 (QA round 1, gap 2)
+#[test]
+fn a_row_failing_every_rule_reports_them_in_rule_order() {
+    let mut row = clean_row();
+    row.venue_name = None;
+    row.ends_at = Some(eastern(2027, 1, 9, 9, 59));
+    row.price_status = PriceStatus::Paid;
+    row.price_min_cents = Some(2500);
+    row.price_max_cents = Some(1000);
+    row.age_rule = AgeRule::Adults21;
+    row.tags = vec!["family".into()];
+    row.ticket_url = Some("http://tickets.example.com/bison-hike".into());
+    row.lat = Some(39.76);
+    row.lng = Some(-84.19);
+    assert_eq!(
+        check(&row, &source(TermsStatus::Off), now()),
+        Err(vec![
+            Rejection::MissingField("venue_name"),
+            Rejection::SourceNotAllowed,
+            Rejection::EndsBeforeStart,
+            Rejection::PriceRangeInverted,
+            Rejection::AdultsWithFamilyTag,
+            Rejection::NotHttps("ticket_url"),
+            Rejection::OutsideArea,
+        ])
+    );
+}
+
+// AC-15 (QA round 1, gap 3)
+#[test]
+fn source_link_missing_the_colon_is_rejected() {
+    let mut row = clean_row();
+    row.source_url = Some("https//www.columbus.gov/events/family-bison-hike".into());
+    assert_eq!(run(&row), Err(vec![Rejection::NotHttps("source_url")]));
+}
+
+// AC-15 (QA round 1, gap 3): a blank ticket link is no ticket link, the
+// same way a blank title or source link counts as missing.
+#[test]
+fn blank_ticket_link_counts_as_no_ticket_link() {
+    let mut row = clean_row();
+    row.ticket_url = Some("  ".into());
+    assert_eq!(run(&row), Ok(()));
+}
