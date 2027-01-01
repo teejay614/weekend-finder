@@ -450,3 +450,19 @@ fn blank_ticket_link_counts_as_no_ticket_link() {
     row.ticket_url = Some("  ".into());
     assert_eq!(run(&row), Ok(()));
 }
+
+// AC-17 (QA round 2, optional gap): order within the price rule.
+#[test]
+fn two_price_faults_come_back_in_rule_order() {
+    let mut row = clean_row();
+    row.price_status = PriceStatus::Paid;
+    row.price_min_cents = Some(-1000);
+    row.price_max_cents = Some(-2000);
+    assert_eq!(
+        run(&row),
+        Err(vec![
+            Rejection::PriceRangeInverted,
+            Rejection::NegativePrice
+        ])
+    );
+}
