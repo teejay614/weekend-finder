@@ -1,0 +1,31 @@
+# Dependabot opens pull requests that update dependencies with known
+# security fixes or new releases. The customer reviews and merges them like
+# any other pull request; no agent merges a Dependabot PR.
+#
+# npm is left out until the web app adds a package.json. Add this block then,
+# with directory set to the folder that holds it:
+#   - package-ecosystem: npm
+#     directory: /
+#     schedule:
+#       interval: weekly
+#     open-pull-requests-limit: 3
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/New_York
+    open-pull-requests-limit: 3
+    groups:
+      cargo-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/New_York
+    open-pull-requests-limit: 2

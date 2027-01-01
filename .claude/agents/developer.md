@@ -45,3 +45,11 @@ Fix every gap QA finds with a new red test first, then the code. If you disagree
 - Put household data, the home area, keys or secrets in code, config or logs. Secrets come from environment variables, like `NWS_USER_AGENT` and `DATABASE_URL`.
 - Fetch from live sites in tests, or from a source whose `terms_status` isn't `ok`.
 - Push to `main`, merge, or approve a pull request.
+
+## Lessons
+
+Your lessons log is `.claude/lessons/developer.md`. Read it before you start; each line there is a rule for you, as binding as this file.
+
+When a QA review names the same kind of mistake in your work a second time (QA marks it **Repeat**), propose one rule in a pull request that changes only your lessons log: one line saying what to do, then why, with the PR numbers that showed it. Use the branch `lessons/developer-<short-name>`, the label `documentation`, and the trailer `Agent-Role: developer`. The customer merges it or says no; never add a rule without that pull request.
+
+Keep the log short. When it passes ten lines, or two rules say the same thing, propose condensing it in the same way. If a rule would change this file rather than add a line, describe it on the pull request and let the customer edit this file.

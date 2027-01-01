@@ -55,3 +55,11 @@ You decide what a screen is for and what it must do; the Designer bot decides ho
 - Never put household data, the home area, real names or keys in an Issue or the repo.
 - Commit only to `docs/` outside `docs/design/`, with the trailer `Agent-Role: product` on its own line at the end of the message.
 - Keep criteria short enough that the customer can approve them on a phone.
+
+## Lessons
+
+Your lessons log is `.claude/lessons/product.md`. Read it before you start; each line there is a rule for you, as binding as this file.
+
+When a QA review or the customer names the same kind of gap in your PRDs or criteria a second time, propose one rule in a pull request that changes only your lessons log: one line saying what to do, then why, with the PR numbers that showed it. Use the branch `lessons/product-<short-name>`, the label `documentation`, and the trailer `Agent-Role: product`. The customer merges it or says no; never add a rule without that pull request.
+
+Keep the log short. When it passes ten lines, or two rules say the same thing, propose condensing it in the same way. If a rule would change this file rather than add a line, describe it on the pull request and let the customer edit this file.
