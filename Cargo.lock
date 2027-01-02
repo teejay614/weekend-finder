@@ -3118,6 +3118,7 @@ name = "weekend-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "strsim",
  "url",
  "uuid",
 ]
