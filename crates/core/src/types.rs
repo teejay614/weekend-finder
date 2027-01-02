@@ -83,6 +83,25 @@ pub enum Rejection {
     OutsideArea,
 }
 
+impl Rejection {
+    /// The short code stored in a staging row's `rejections`, like
+    /// `missing_field:title` or `source_not_allowed` (Task 5).
+    pub fn code(&self) -> String {
+        match self {
+            Rejection::MissingField(field) => format!("missing_field:{field}"),
+            Rejection::SourceNotAllowed => "source_not_allowed".into(),
+            Rejection::EndsBeforeStart => "ends_before_start".into(),
+            Rejection::AlreadyOver => "already_over".into(),
+            Rejection::PriceRangeInverted => "price_range_inverted".into(),
+            Rejection::NegativePrice => "negative_price".into(),
+            Rejection::FreeWithPrice => "free_with_price".into(),
+            Rejection::AdultsWithFamilyTag => "adults_with_family_tag".into(),
+            Rejection::NotHttps(field) => format!("not_https:{field}"),
+            Rejection::OutsideArea => "outside_area".into(),
+        }
+    }
+}
+
 /// A live event, as the feed (Task 8) reads it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Event {

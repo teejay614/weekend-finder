@@ -45,8 +45,14 @@ pub fn same_event(a: &StagingEvent, b: &StagingEvent) -> bool {
 /// Lowercase, drop punctuation and squeeze spaces. `None` when nothing is
 /// left, so a missing or punctuation-only name can't match.
 fn cleaned(text: &Option<String>) -> Option<String> {
+    clean_name(text.as_deref()?)
+}
+
+/// The cleanup used for matching titles and venue names: lowercase, no
+/// punctuation, single spaces. `None` when nothing is left. Task 5 uses it to
+/// keep one venue for names that clean up the same.
+pub fn clean_name(text: &str) -> Option<String> {
     let kept: String = text
-        .as_deref()?
         .chars()
         .filter(|c| c.is_alphanumeric() || c.is_whitespace())
         .flat_map(char::to_lowercase)

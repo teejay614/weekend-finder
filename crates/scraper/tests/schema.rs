@@ -10,7 +10,9 @@ use testcontainers::ImageExt;
 use testcontainers::runners::AsyncRunner;
 use testcontainers_modules::postgres::Postgres;
 
-const TABLES: [&str; 6] = [
+// Task 5 (Issue #18) added duplicate_link.
+const TABLES: [&str; 7] = [
+    "duplicate_link",
     "event",
     "event_source",
     "forecast",
