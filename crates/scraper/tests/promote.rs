@@ -759,3 +759,208 @@ async fn a_failed_run_leaves_the_tables_as_they_were() {
     assert_eq!(count(&pool, "event_source").await, 0);
     assert_eq!(count(&pool, "venue").await, 0);
 }
+
+// AC-19 (QA gap 1): the failure comes after A's event, link and venue are written, so only one
+// transaction per run can leave the tables as they were.
+#[tokio::test]
+async fn a_run_that_fails_after_its_first_writes_is_rolled_back() {
+    let (_db, pool) = db().await;
+    let a = stage(&pool, &row_a()).await;
+    let b = stage(&pool, &row_b()).await;
+    sqlx::query(
+        "create function refuse_link() returns trigger language plpgsql as
+         $$ begin raise exception 'the merge cannot be recorded'; end $$",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "create trigger refuse_link before insert on duplicate_link
+         for each row execute function refuse_link()",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let got = promote(&pool, now()).await;
+
+    let err = got.expect_err("the run fails when the merge can't be recorded");
+    assert!(
+        err.to_string().contains("the merge cannot be recorded"),
+        "it fails at the merge, after A's writes: {err}"
+    );
+    assert_eq!(status(&pool, a).await, "pending");
+    assert_eq!(status(&pool, b).await, "pending");
+    assert_eq!(count(&pool, "event").await, 0);
+    assert_eq!(count(&pool, "event_source").await, 0);
+    assert_eq!(count(&pool, "venue").await, 0);
+}
+
+// AC-17 (QA gap 2): the start day is the Eastern day, not the UTC one.
+#[tokio::test]
+async fn an_evening_row_with_no_end_ends_that_eastern_night() {
+    let (_db, pool) = db().await;
+    stage(
+        &pool,
+        &Row {
+            title: Some("Winter Stargazing"),
+            starts: Some("2027-01-09T20:30:00-05:00"),
+            ends: None,
+            ..row_a()
+        },
+    )
+    .await;
+
+    run(&pool).await;
+
+    let event = event_of(&pool, "rec-parks", "rp-101").await;
+    assert_eq!(
+        event_times(&pool, event).await.1,
+        utc(2027, 1, 10, 4, 59),
+        "8:30 PM Eastern on Jan 9 (01:30Z Jan 10) ends at 11:59 PM Eastern Jan 9"
+    );
+}
+
+// AC-2 (QA gap 3): the all-day flag is carried, not left at its default.
+#[tokio::test]
+async fn an_all_day_row_becomes_an_all_day_event() {
+    let (_db, pool) = db().await;
+    stage(
+        &pool,
+        &Row {
+            all_day: true,
+            starts: Some("2027-01-09T00:00:00-05:00"),
+            ends: None,
+            ..row_a()
+        },
+    )
+    .await;
+
+    run(&pool).await;
+
+    let (all_day, ends): (bool, DateTime<Utc>) =
+        sqlx::query_as("select all_day, ends_at from event")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(all_day);
+    assert_eq!(ends, utc(2027, 1, 10, 4, 59));
+}
+
+// AC-18 (QA gap 4): a venue from an earlier run is reused too.
+#[tokio::test]
+async fn a_venue_from_an_earlier_run_is_reused() {
+    let (_db, pool) = db().await;
+    stage(&pool, &row_a()).await;
+    run(&pool).await;
+    stage(
+        &pool,
+        &Row {
+            title: Some("Winter Tree ID Walk"),
+            venue: Some("battelle darby creek."),
+            lat: 39.90,
+            lng: -83.22,
+            starts: Some("2027-01-09T14:00:00-05:00"),
+            ends: Some("2027-01-09T15:00:00-05:00"),
+            ..row_b()
+        },
+    )
+    .await;
+
+    run(&pool).await;
+
+    assert_eq!(count(&pool, "event").await, 2);
+    let venues: Vec<(Uuid, Option<f64>, Option<f64>)> =
+        sqlx::query_as("select id, lat, lng from venue")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(venues.len(), 1);
+    assert_eq!((venues[0].1, venues[0].2), (Some(39.89), Some(-83.21)));
+    let on_it: i64 = sqlx::query_scalar("select count(*) from event where venue_id = $1")
+        .bind(venues[0].0)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(on_it, 2);
+}
+
+// AC-13 (QA gap 5): a listing seen again brings its other newer facts too.
+#[tokio::test]
+async fn a_listing_seen_again_brings_its_new_title_price_and_ticket() {
+    let (_db, pool) = db().await;
+    stage(&pool, &row_a()).await;
+    run(&pool).await;
+    stage(
+        &pool,
+        &Row {
+            title: Some("Family Bison Hike (Moved Inside)"),
+            price_min: Some(500),
+            price_max: Some(500),
+            price_status: "paid",
+            ticket_url: Some("https://example.org/tickets/101"),
+            ..row_a()
+        },
+    )
+    .await;
+
+    run(&pool).await;
+
+    let (title, min, status, ticket): (String, Option<i64>, String, Option<String>) =
+        sqlx::query_as("select title, price_min, price_status, ticket_url from event")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(title, "Family Bison Hike (Moved Inside)");
+    assert_eq!(min, Some(500));
+    assert_eq!(status, "paid");
+    assert_eq!(ticket.as_deref(), Some("https://example.org/tickets/101"));
+}
+
+// AC-5 (QA gap 6): a source that still needs permission is not allowed either.
+#[tokio::test]
+async fn a_source_that_needs_permission_is_rejected() {
+    let (_db, pool) = db().await;
+    sqlx::query("update source set terms_status = 'needs_permission' where id = 'metro-parks'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let b = stage(&pool, &row_b()).await;
+
+    let got = run(&pool).await;
+
+    assert_eq!(got, report(0, 1, 0));
+    assert_eq!(
+        rejections(&pool, b).await,
+        serde_json::json!(["source_not_allowed"])
+    );
+}
+
+// AC-7 and AC-10 (QA gap 7): every joined row gets its own duplicate link.
+#[tokio::test]
+async fn a_three_row_merge_records_one_link_per_joined_row() {
+    let (_db, pool) = db().await;
+    stage(&pool, &row_a()).await;
+    let b = stage(&pool, &row_b()).await;
+    let c = stage(
+        &pool,
+        &Row {
+            event_id: "rp-103",
+            source_url: Some("https://example.org/rec-parks/rp-103".into()),
+            starts: Some("2027-01-09T10:05:00-05:00"),
+            ..row_a()
+        },
+    )
+    .await;
+
+    run(&pool).await;
+
+    let event = event_of(&pool, "rec-parks", "rp-101").await;
+    let joined: Vec<(Uuid, i64)> = sqlx::query_as(
+        "select event_id, joined_staging_id from duplicate_link order by joined_staging_id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(joined, vec![(event, b), (event, c)]);
+}
