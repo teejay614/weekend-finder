@@ -249,3 +249,93 @@ fn the_answer_is_the_same_whichever_row_comes_first() {
         );
     }
 }
+
+// QA round 1, gap 1 (AC-10): venues must match exactly, so this is where the
+// cleanup of spaces is proven.
+#[test]
+fn venue_names_with_extra_spaces_match() {
+    let mut b = row_b_at(10, 0);
+    b.venue_name = Some("  Battelle   Darby Creek ".into());
+    assert!(same_event(&row_a(), &b));
+}
+
+// QA round 1, gap 1 (AC-10): a curly apostrophe is punctuation too.
+#[test]
+fn venue_names_with_curly_and_straight_apostrophes_match() {
+    let mut a = row_a();
+    a.venue_name = Some("Rosie's Pub".into());
+    let mut b = row_b_at(10, 0);
+    b.venue_name = Some("Rosie\u{2019}s Pub".into());
+    assert!(same_event(&a, &b));
+}
+
+// QA round 1, gap 2 (AC-12, "and the same for A")
+#[test]
+fn two_rows_both_missing_a_venue_name_never_match() {
+    let mut a = row_a();
+    a.venue_name = None;
+    let mut b = row_b_at(10, 0);
+    b.venue_name = None;
+    assert!(!same_event(&a, &b));
+}
+
+// QA round 1, gap 2 (AC-12, "and the same for A")
+#[test]
+fn two_rows_both_missing_a_title_never_match() {
+    let mut a = row_a();
+    a.title = None;
+    let mut b = row_b_at(10, 0);
+    b.title = None;
+    assert!(!same_event(&a, &b));
+}
+
+// QA round 1, gap 3 (AC-15 and the Product call on venues)
+#[test]
+fn a_longer_venue_name_is_not_the_same_venue_either_way_round() {
+    let mut b = row_b_at(10, 0);
+    b.venue_name = Some("Battelle Darby Creek Metro Park".into());
+    assert!(!same_event(&row_a(), &b));
+    assert!(!same_event(&b, &row_a()));
+}
+
+// QA round 1, gap 4 (AC-3): the gap is measured exactly, not in whole minutes.
+#[test]
+fn thirty_minutes_and_thirty_seconds_apart_is_not_the_same_event() {
+    let mut b = row_b_at(10, 30);
+    b.starts_at = b.starts_at.map(|t| t + chrono::Duration::seconds(30));
+    assert!(!same_event(&row_a(), &b));
+}
+
+// QA round 1, gap 5 (the 0.92 rule): "Jazz Nite" scores about 0.94 against
+// "Jazz Night", so it matches at 0.92 and would not at 0.95.
+#[test]
+fn a_misspelled_title_just_above_the_threshold_matches() {
+    let eight_pm = eastern(2027, 1, 9, 20, 0);
+    let a = row(
+        "rec-parks",
+        "5001",
+        "Jazz Night",
+        "Short North Music Hall",
+        eight_pm,
+    );
+    let b = row(
+        "metro-parks",
+        "mp-5003",
+        "Jazz Nite",
+        "Short North Music Hall",
+        eight_pm,
+    );
+    assert!(same_event(&a, &b));
+}
+
+// QA round 1, gap 6 (CLAUDE.md: test the March clock change). On Sun Mar 14,
+// 2027 clocks jump from 2:00 to 3:00 AM Eastern, so 1:50 AM EST (06:50Z) and
+// 3:10 AM EDT (07:10Z) are 20 real minutes apart.
+#[test]
+fn starts_across_the_march_clock_change_are_compared_in_real_minutes() {
+    let mut a = row_a();
+    a.starts_at = Some(Utc.with_ymd_and_hms(2027, 3, 14, 6, 50, 0).unwrap());
+    let mut b = row_b_at(10, 0);
+    b.starts_at = Some(Utc.with_ymd_and_hms(2027, 3, 14, 7, 10, 0).unwrap());
+    assert!(same_event(&a, &b));
+}
